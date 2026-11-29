@@ -152,6 +152,9 @@ h1, h2, h3, p { margin: 0; }
 }
 
 .items-stretch { align-items: stretch; }
+.h-32 { height: 8rem; }
+.py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+.leading-snug { line-height: 1.375; }
 :root {
   --bg: #EEF3F1;
   --surface: #FFFFFF;
@@ -317,6 +320,25 @@ input[type="range"] {
   will-change: transform;
 }
 
+
+.thought-card {
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  padding: 22px 20px;
+  min-height: 196px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+.thought-card:active { transform: scale(0.985); }
+.thought-card.flipped {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
 .toast {
   position: fixed;
   top: -72px;
@@ -411,6 +433,20 @@ input[type="range"] {
       </button>
     </div>
 
+    <!-- Quick Launch: Panic Wave & CBT Cards -->
+    <div class="grid grid-cols-2 gap-3">
+      <button type="button" data-go-ground="wave" class="card p-4 text-left space-y-1 transition-transform active:scale-95">
+        <div class="text-xs font-medium" style="color: var(--accent-dark);">3 мин · визуализация</div>
+        <div class="text-sm sm:text-base font-bold">Волна паники</div>
+        <div class="text-xs" style="color: var(--mute);">Переждать пик адреналина</div>
+      </button>
+      <button type="button" data-go-ground="cbt" class="card p-4 text-left space-y-1 transition-transform active:scale-95">
+        <div class="text-xs font-medium" style="color: var(--terra);">КПТ · 8 карточек</div>
+        <div class="text-sm sm:text-base font-bold">Переворот мыслей</div>
+        <div class="text-xs" style="color: var(--mute);">Что происходит на самом деле</div>
+      </button>
+    </div>
+
     <!-- Quick Personal Anchor Preview -->
     <div class="card p-4 flex items-center justify-between gap-3">
       <div class="min-w-0">
@@ -488,9 +524,11 @@ input[type="range"] {
   <!-- ==================== VIEW 3: GROUNDING ==================== -->
   <section id="view-grounding" class="hidden space-y-4">
     <div class="flex gap-2 overflow-x-auto pb-1">
-      <button type="button" data-ground-tab="54321" class="sub-pill active px-4 py-2 rounded-full text-xs sm:text-sm font-medium shrink-0">Чек-лист 5–4–3–2–1</button>
-      <button type="button" data-ground-tab="tipp" class="sub-pill px-4 py-2 rounded-full text-xs sm:text-sm font-medium shrink-0">Холод и вес (TIPP)</button>
-      <button type="button" data-ground-tab="color" class="sub-pill px-4 py-2 rounded-full text-xs sm:text-sm font-medium shrink-0">Цветной якорь</button>
+      <button type="button" data-ground-tab="54321" class="sub-pill active px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium shrink-0">5–4–3–2–1</button>
+      <button type="button" data-ground-tab="wave" class="sub-pill px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium shrink-0">Волна паники</button>
+      <button type="button" data-ground-tab="cbt" class="sub-pill px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium shrink-0">Переворот мыслей</button>
+      <button type="button" data-ground-tab="tipp" class="sub-pill px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium shrink-0">Холод и вес</button>
+      <button type="button" data-ground-tab="color" class="sub-pill px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium shrink-0">Цветной якорь</button>
     </div>
 
     <!-- Grounding 1: 5-4-3-2-1 -->
@@ -581,6 +619,73 @@ input[type="range"] {
           <button type="button" data-cdot="2" class="pebble">3</button>
         </div>
         <p id="colorMsg" class="text-xs font-medium min-h-[18px]" style="color: var(--accent-dark);"></p>
+      </div>
+    </div>
+    <!-- Grounding 4: Panic Wave Timer (3 min) -->
+    <div id="ground-wave" class="hidden card p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-serif-title text-2xl font-bold">Таймер волны паники</h2>
+          <p class="text-sm mt-1" style="color: var(--ink-2);">Выброс адреналина не может длиться вечно: через 3 минуты тело физиологически начинает снижать обороты.</p>
+        </div>
+        <span id="waveTimeBadge" class="px-3 py-1 rounded-full text-sm font-bold shrink-0" style="background: var(--accent-soft); color: var(--accent-dark);">03:00</span>
+      </div>
+
+      <div class="soft-panel p-4 space-y-3">
+        <svg viewBox="0 0 320 120" class="w-full h-32 block">
+          <!-- Baseline -->
+          <line x1="16" y1="100" x2="304" y2="100" stroke="var(--border)" stroke-width="1.5"/>
+          <!-- Adrenaline wave curve -->
+          <path id="wavePath" d="M 16 96 C 62 96, 86 24, 134 24 C 186 24, 218 82, 304 96" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>
+          <!-- Phase labels -->
+          <text x="20" y="114" font-size="10" fill="var(--mute)">Начало</text>
+          <text x="134" y="14" font-size="10" fill="var(--terra)" text-anchor="middle" font-weight="600">Пик волны</text>
+          <text x="298" y="114" font-size="10" fill="var(--mute)" text-anchor="end">Спад</text>
+          <!-- Moving surfer dot -->
+          <circle id="waveHalo" cx="16" cy="96" r="13" fill="var(--terra)" opacity="0.22"/>
+          <circle id="waveDot" cx="16" cy="96" r="7" fill="var(--terra)"/>
+        </svg>
+
+        <div class="text-center space-y-1">
+          <div id="waveStage" class="text-xs font-semibold" style="color: var(--accent-dark);">Готов(а) переждать волну?</div>
+          <p id="wavePrompt" class="text-sm leading-relaxed" style="color: var(--ink);">
+            Нажми «Запустить» — просто наблюдай за точкой, пока адреналин проходит свой цикл.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="btnWaveToggle" type="button" class="btn-primary flex-1 py-3 text-sm">Запустить 3 минуты</button>
+        <button id="btnWaveReset" type="button" class="btn-ghost px-4 py-3 text-sm">Сброс</button>
+      </div>
+    </div>
+
+    <!-- Grounding 5: CBT Thought Flip Cards -->
+    <div id="ground-cbt" class="hidden card p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-serif-title text-2xl font-bold">Переворот тревожных мыслей</h2>
+          <p class="text-sm mt-1" style="color: var(--ink-2);">Нажми на карточку, чтобы увидеть, что на самом деле происходит с телом.</p>
+        </div>
+        <span id="cbtCounter" class="px-2.5 py-1 rounded-full text-xs font-semibold shrink-0" style="background: var(--surface-soft); color: var(--mute);">1 / 8</span>
+      </div>
+
+      <div id="cbtCard" class="thought-card" role="button" tabindex="0" aria-label="Перевернуть карточку мысли">
+        <div class="flex items-center justify-between text-xs font-semibold">
+          <span id="cbtSideLabel" style="color: var(--terra);">Что шепчет паника</span>
+          <span style="color: var(--mute);">Нажми, чтобы перевернуть</span>
+        </div>
+        <div class="py-4">
+          <p id="cbtMainText" class="text-lg font-bold leading-snug" style="color: var(--ink);"></p>
+          <p id="cbtSubText" class="text-sm mt-2 leading-relaxed" style="color: var(--ink-2);"></p>
+        </div>
+        <div id="cbtActionTip" class="text-xs font-medium" style="color: var(--accent-dark);"></div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="btnCbtPrev" type="button" class="btn-ghost px-4 py-3 text-sm">Назад</button>
+        <button id="btnCbtFlip" type="button" class="btn-primary flex-1 py-3 text-sm">Перевернуть</button>
+        <button id="btnCbtNext" type="button" class="btn-ghost px-4 py-3 text-sm">Дальше</button>
       </div>
     </div>
   </section>
@@ -872,6 +977,7 @@ input[type="range"] {
   let currentAnxietyBefore = 6;
   let lastPracticeName = 'Дыхание';
   let soundEnabled = false;
+  let soundMode = 'off'; // 'off' | 'melody' | 'brown'
   let audioCtx = null;
   let homeAnchorIdx = 0;
 
@@ -918,25 +1024,237 @@ input[type="range"] {
     }
   }
 
+  function ensureAudioCtx() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
   function playSoftTone(freq, dur) {
     if (!soundEnabled) return;
     try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      if (!audioCtx) audioCtx = new AudioContextClass();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(0.0008, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.045, ctx.currentTime + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + dur);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      gain.connect(ctx.destination);
       osc.start();
-      osc.stop(audioCtx.currentTime + dur + 0.02);
+      osc.stop(ctx.currentTime + dur + 0.03);
     } catch (e) {}
+  }
+
+  // --- Peaceful Ambient Background Melody Engine (100% Web Audio, zero external files) ---
+  let ambientMaster = null;
+  let ambientOscs = [];
+  let ambientMelodyTimer = null;
+  let ambientStep = 0;
+
+  // Warm C major pentatonic / lullaby notes (Hz)
+  const CALM_NOTES = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 392.00, 329.63];
+  const PAD_CHORDS = [
+    [130.81, 196.00, 246.94, 293.66], // Cmaj9
+    [174.61, 220.00, 261.63, 329.63], // Fmaj7
+    [146.83, 220.00, 261.63, 329.63], // Dm9
+    [196.00, 246.94, 293.66, 329.63]  // G6
+  ];
+
+  function playBellNote(freq) {
+    if (!soundEnabled || !audioCtx || !ambientMaster) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const overtone = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const env = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(freq * 2, now);
+
+      const overGain = audioCtx.createGain();
+      overGain.gain.setValueAtTime(0.12, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1100, now);
+
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.16, now + 0.14);
+      env.gain.exponentialRampToValueAtTime(0.0008, now + 3.4);
+
+      osc.connect(filter);
+      overtone.connect(overGain);
+      overGain.connect(filter);
+      filter.connect(env);
+      env.connect(ambientMaster);
+
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + 3.5);
+      overtone.stop(now + 3.5);
+    } catch (e) {}
+  }
+
+  function startAmbientMusic() {
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      stopAmbientMusic(true);
+
+      const now = ctx.currentTime;
+      ambientMaster = ctx.createGain();
+      ambientMaster.gain.setValueAtTime(0.0001, now);
+      ambientMaster.gain.linearRampToValueAtTime(0.28, now + 1.2);
+      ambientMaster.connect(ctx.destination);
+
+      // Warm low-passed breathing pad (4 gentle oscillators)
+      const padFilter = ctx.createBiquadFilter();
+      padFilter.type = 'lowpass';
+      padFilter.frequency.setValueAtTime(420, now);
+
+      const padGain = ctx.createGain();
+      padGain.gain.setValueAtTime(0.22, now);
+
+      // Slow breathing LFO (10-second gentle swell)
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(0.1, now);
+      lfoGain.gain.setValueAtTime(0.06, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(padGain.gain);
+      lfo.start(now);
+
+      padFilter.connect(padGain);
+      padGain.connect(ambientMaster);
+
+      ambientOscs = [lfo];
+      PAD_CHORDS[0].forEach((freq, idx) => {
+        const o = ctx.createOscillator();
+        o.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        o.frequency.setValueAtTime(freq, now);
+        o.connect(padFilter);
+        o.start(now);
+        ambientOscs.push(o);
+      });
+
+      // Gentle repeating melody + slow chord drift every 3.2 seconds
+      ambientStep = 0;
+      playBellNote(CALM_NOTES[0]);
+      ambientMelodyTimer = setInterval(() => {
+        if (!soundEnabled || !audioCtx) return;
+        ambientStep += 1;
+        const note = CALM_NOTES[ambientStep % CALM_NOTES.length];
+        playBellNote(note);
+
+        // Shift pad chord gently every 4 melody notes (~12.8s)
+        if (ambientStep % 4 === 0 && ambientOscs.length >= 5) {
+          const chord = PAD_CHORDS[(ambientStep / 4) % PAD_CHORDS.length];
+          const t = audioCtx.currentTime;
+          for (let i = 0; i < 4; i++) {
+            ambientOscs[i + 1].frequency.setTargetAtTime(chord[i], t, 1.4);
+          }
+        }
+      }, 3200);
+    } catch (e) {}
+  }
+
+  let brownNode = null;
+  let brownGain = null;
+
+  function startBrownNoise() {
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      stopAmbientMusic(true);
+      stopBrownNoise(true);
+
+      // Generate 4 seconds of smooth Brownian (red/brown) noise
+      const bufferSize = ctx.sampleRate * 4;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = data[i];
+        data[i] *= 3.2; // gentle loudness normalization
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(320, ctx.currentTime);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 1.0);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start();
+
+      brownNode = noise;
+      brownGain = gain;
+    } catch (e) {}
+  }
+
+  function stopBrownNoise(immediate) {
+    if (brownGain && audioCtx) {
+      const g = brownGain;
+      const n = brownNode;
+      brownGain = null;
+      brownNode = null;
+      try {
+        const now = audioCtx.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), now);
+        if (immediate) {
+          g.gain.setValueAtTime(0.0001, now);
+          if (n) n.stop();
+        } else {
+          g.gain.linearRampToValueAtTime(0.0001, now + 0.5);
+          setTimeout(() => { try { if (n) n.stop(); } catch (e) {} }, 550);
+        }
+      } catch (e) {}
+    }
+  }
+
+  function stopAmbientMusic(immediate) {
+    clearInterval(ambientMelodyTimer);
+    ambientMelodyTimer = null;
+    if (ambientMaster && audioCtx) {
+      const m = ambientMaster;
+      const oscs = ambientOscs;
+      ambientMaster = null;
+      ambientOscs = [];
+      try {
+        const now = audioCtx.currentTime;
+        m.gain.cancelScheduledValues(now);
+        m.gain.setValueAtTime(Math.max(m.gain.value, 0.0001), now);
+        if (immediate) {
+          m.gain.setValueAtTime(0.0001, now);
+          oscs.forEach(o => { try { o.stop(); } catch (e) {} });
+        } else {
+          m.gain.linearRampToValueAtTime(0.0001, now + 0.5);
+          setTimeout(() => {
+            oscs.forEach(o => { try { o.stop(); } catch (e) {} });
+          }, 550);
+        }
+      } catch (e) {}
+    }
   }
 
   // --- Theme & Sound Toggles ---
@@ -957,9 +1275,28 @@ input[type="range"] {
   });
 
   btnSound.addEventListener('click', () => {
-    soundEnabled = !soundEnabled;
-    btnSound.textContent = soundEnabled ? 'Звук: вкл' : 'Звук: выкл';
-    if (soundEnabled) playSoftTone(396, 0.25);
+    if (soundMode === 'off') {
+      soundMode = 'melody';
+      soundEnabled = true;
+      btnSound.textContent = 'Мелодия';
+      stopBrownNoise(true);
+      startAmbientMusic();
+      showToast('Включена спокойная мелодия');
+    } else if (soundMode === 'melody') {
+      soundMode = 'brown';
+      soundEnabled = true;
+      btnSound.textContent = 'Шум';
+      stopAmbientMusic(true);
+      startBrownNoise();
+      showToast('Включён мягкий коричневый шум');
+    } else {
+      soundMode = 'off';
+      soundEnabled = false;
+      btnSound.textContent = 'Звук: выкл';
+      stopAmbientMusic(false);
+      stopBrownNoise(false);
+      showToast('Звук выключен');
+    }
     triggerHaptic('light');
   });
 
@@ -1175,15 +1512,209 @@ input[type="range"] {
   });
 
   // ==================== GROUNDING ====================
-  const groundTabs = ['54321', 'tipp', 'color'];
+  const groundTabs = ['54321', 'wave', 'cbt', 'tipp', 'color'];
+  function switchGroundTab(t) {
+    if (!groundTabs.includes(t)) return;
+    groundTabs.forEach(k => document.getElementById('ground-' + k).classList.toggle('hidden', k !== t));
+    document.querySelectorAll('[data-ground-tab]').forEach(b => b.classList.toggle('active', b.dataset.groundTab === t));
+  }
   document.querySelectorAll('[data-ground-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const t = btn.dataset.groundTab;
-      groundTabs.forEach(k => document.getElementById('ground-' + k).classList.toggle('hidden', k !== t));
-      document.querySelectorAll('[data-ground-tab]').forEach(b => b.classList.toggle('active', b.dataset.groundTab === t));
+      switchGroundTab(btn.dataset.groundTab);
       triggerHaptic('light');
     });
   });
+  document.querySelectorAll('[data-go-ground]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchView('grounding');
+      switchGroundTab(btn.dataset.goGround);
+    });
+  });
+
+  // 4. Panic Wave Timer (180 seconds)
+  const WAVE_TOTAL = 180;
+  let waveElapsed = 0;
+  let waveTimerId = null;
+  let waveRunning = false;
+
+  const WAVE_PROMPTS = [
+    { at: 0, stage: 'Подъём волны (0:00–0:45)', text: 'Сейчас адреналин на взлёте. Не борись с ощущениями — просто разреши волне быть, ты в безопасности.' },
+    { at: 45, stage: 'Пик волны (0:45–1:15)', text: 'Это самая высокая точка. Сердце может биться быстро — оно сильное и спокойно справляется. Расслабь челюсть и плечи.' },
+    { at: 75, stage: 'Переломный момент (1:15–1:45)', text: 'Организм уже начал расщеплять лишний адреналин. Сделай один мягкий выдох чуть длиннее вдоха.' },
+    { at: 105, stage: 'Спад волны (1:45–2:30)', text: 'Волна идёт вниз. Почувствуй вес тела на стуле или стопы на полу — ты остаёшься здесь.' },
+    { at: 150, stage: 'Затухание (2:30–3:00)', text: 'Почти всё. Остаточная дрожь или усталость после паники — это нормальный выход напряжения.' }
+  ];
+
+  function updateWaveVisual() {
+    const rem = Math.max(0, WAVE_TOTAL - waveElapsed);
+    const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+    const ss = String(rem % 60).padStart(2, '0');
+    document.getElementById('waveTimeBadge').textContent = mm + ':' + ss;
+
+    const path = document.getElementById('wavePath');
+    if (path && typeof path.getTotalLength === 'function') {
+      const len = path.getTotalLength();
+      const pt = path.getPointAtLength((waveElapsed / WAVE_TOTAL) * len);
+      document.getElementById('waveDot').setAttribute('cx', pt.x.toFixed(1));
+      document.getElementById('waveDot').setAttribute('cy', pt.y.toFixed(1));
+      document.getElementById('waveHalo').setAttribute('cx', pt.x.toFixed(1));
+      document.getElementById('waveHalo').setAttribute('cy', pt.y.toFixed(1));
+    }
+
+    if (waveElapsed >= WAVE_TOTAL) {
+      document.getElementById('waveStage').textContent = 'Волна прошла';
+      document.getElementById('wavePrompt').textContent = 'Ты переждал(а) все 3 минуты. Выпей глоток воды и отметь, как ощущается тревога сейчас.';
+    } else if (waveRunning || waveElapsed > 0) {
+      let cur = WAVE_PROMPTS[0];
+      for (let i = 0; i < WAVE_PROMPTS.length; i++) {
+        if (waveElapsed >= WAVE_PROMPTS[i].at) cur = WAVE_PROMPTS[i];
+      }
+      document.getElementById('waveStage').textContent = cur.stage;
+      document.getElementById('wavePrompt').textContent = cur.text;
+    }
+  }
+
+  document.getElementById('btnWaveToggle').addEventListener('click', () => {
+    if (waveRunning) {
+      clearInterval(waveTimerId);
+      waveRunning = false;
+      document.getElementById('btnWaveToggle').textContent = 'Продолжить';
+    } else {
+      if (waveElapsed >= WAVE_TOTAL) waveElapsed = 0;
+      waveRunning = true;
+      lastPracticeName = 'Таймер волны паники';
+      document.getElementById('btnWaveToggle').textContent = 'Пауза';
+      updateWaveVisual();
+      triggerHaptic('medium');
+      clearInterval(waveTimerId);
+      waveTimerId = setInterval(() => {
+        waveElapsed += 1;
+        updateWaveVisual();
+        if (waveElapsed % 30 === 0 && waveElapsed < WAVE_TOTAL) {
+          triggerHaptic('light');
+          playSoftTone(330, 0.25);
+        }
+        if (waveElapsed >= WAVE_TOTAL) {
+          clearInterval(waveTimerId);
+          waveRunning = false;
+          document.getElementById('btnWaveToggle').textContent = 'Запустить снова';
+          triggerHaptic('success');
+          playSoftTone(440, 0.4);
+        }
+      }, 1000);
+    }
+  });
+
+  document.getElementById('btnWaveReset').addEventListener('click', () => {
+    clearInterval(waveTimerId);
+    waveRunning = false;
+    waveElapsed = 0;
+    document.getElementById('btnWaveToggle').textContent = 'Запустить 3 минуты';
+    document.getElementById('waveStage').textContent = 'Готов(а) переждать волну?';
+    document.getElementById('wavePrompt').textContent = 'Нажми «Запустить» — просто наблюдай за точкой, пока адреналин проходит свой цикл.';
+    updateWaveVisual();
+    triggerHaptic('light');
+  });
+
+  // 5. CBT Thought Flip Cards
+  const CBT_CARDS = [
+    {
+      fear: '«Сердце бьётся так быстро, что сейчас не выдержит»',
+      fearSub: 'Ощущение сильного стука в груди пугает сильнее всего.',
+      fact: 'Учащённый пульс при панике — это работа здоровой системы защиты.',
+      factSub: 'Адреналин временно ускоряет сердце, как при быстрой пробежке по лестнице. Сердце рассчитано на такую нагрузку и само замедлится, когда сигнал тревоги утихнет.',
+      tip: 'Опора: положи ладонь на грудь и сделай один длинный выдох.'
+    },
+    {
+      fear: '«Мне не хватает воздуха, я сейчас задохнусь»',
+      fearSub: 'Кажется, что грудь сжата и вдох не проходит до конца.',
+      fact: 'При панике в крови обычно избыток кислорода, а не его нехватка.',
+      factSub: 'Из-за частого поверхностного дыхания вымывается углекислый газ, и мозг создаёт ложное чувство удушья. Дышать ты не перестанешь — дыхание автономно.',
+      tip: 'Опора: не тяни глубокий вдох силой — сначала просто медленно выдохни.'
+    },
+    {
+      fear: '«Кружится голова — я сейчас упаду в обморок»',
+      fearSub: 'Ноги становятся ватными, перед глазами слегка плывёт.',
+      fact: 'Во время паники давление обычно чуть повышается, а в обморок падают от его резкого падения.',
+      factSub: 'Головокружение возникает от гипервентиляции и напряжения мышц шеи — оно неприятно, но почти никогда не приводит к потере сознания.',
+      tip: 'Опора: упрись пятками в пол и заметь твёрдую опору под ногами.'
+    },
+    {
+      fear: '«Я теряю контроль или схожу с ума»',
+      fearSub: 'Мысли несутся слишком быстро, трудно собрать их в кучу.',
+      fact: 'Паническая атака не вызывает безумия и не «ломает» психику.',
+      factSub: 'Это временный режим тревоги, при котором эмоциональный центр мозга перекрикивает логический. Тот факт, что ты читаешь эти строки, уже доказывает: контроль на месте.',
+      tip: 'Опора: назови про себя 3 обычных предмета в комнате.'
+    },
+    {
+      fear: '«Всё вокруг кажется нереальным, как в тумане или во сне»',
+      fearSub: 'Пугающее чувство отстранённости от себя или комнаты.',
+      fact: 'Дереализация — это встроенный «предохранитель» мозга от перегрузки.',
+      factSub: 'Когда стресс слишком сильный, нервная система слегка приглушает яркость восприятия, чтобы защитить тебя. Как только тревога спадёт, чёткость вернётся сама.',
+      tip: 'Опора: потрогай прохладную или шершавую поверхность рядом.'
+    },
+    {
+      fear: '«Это состояние никогда не закончится»',
+      fearSub: 'Внутри паники каждая минута тянется бесконечно долго.',
+      fact: 'Любая паническая атака имеет физиологический потолок и всегда заканчивается.',
+      factSub: 'Запасы адреналина в крови ограничены — тело физически не способно удерживать пик паники бесконечно. Каждая минута приближает тебя к спаду.',
+      tip: 'Опора: включи «Волну паники» рядом и просто пережди 3 минуты.'
+    },
+    {
+      fear: '«Все вокруг видят, что со мной что-то не так»',
+      fearSub: 'Стыдно и страшно, что окружающие заметят панику.',
+      fact: 'Внутренняя буря почти незаметна со стороны.',
+      factSub: 'Люди в основном заняты своими делами и телефонами. То, что внутри ощущается на 9 из 10, снаружи чаще всего выглядит просто как усталость или задумчивость.',
+      tip: 'Опора: тебе не нужно никому ничего объяснять прямо сейчас.'
+    },
+    {
+      fear: '«Трясутся руки и бросает в жар или холод»',
+      fearSub: 'Тело кажется чужим и неуправляемым.',
+      fact: 'Дрожь и потливость — это способ тела сбросить лишнюю энергию.',
+      factSub: 'Кровь перераспределилась к крупным мышцам, а теперь тело сбрасывает напряжение и охлаждается. Это признак того, что организм уже выходит из стресса.',
+      tip: 'Опора: сожми кулаки на 5 секунд и мягко сбрось напряжение.'
+    }
+  ];
+
+  let cbtIdx = 0;
+  let cbtFlipped = false;
+
+  function renderCbtCard() {
+    const c = CBT_CARDS[cbtIdx];
+    const cardEl = document.getElementById('cbtCard');
+    cardEl.classList.toggle('flipped', cbtFlipped);
+    document.getElementById('cbtCounter').textContent = (cbtIdx + 1) + ' / ' + CBT_CARDS.length;
+    document.getElementById('cbtSideLabel').textContent = cbtFlipped ? 'Что происходит на самом деле' : 'Что шепчет паника';
+    document.getElementById('cbtSideLabel').style.color = cbtFlipped ? 'var(--accent-dark)' : 'var(--terra)';
+    document.getElementById('cbtMainText').textContent = cbtFlipped ? c.fact : c.fear;
+    document.getElementById('cbtSubText').textContent = cbtFlipped ? c.factSub : c.fearSub;
+    document.getElementById('cbtActionTip').textContent = cbtFlipped ? c.tip : '';
+    document.getElementById('btnCbtFlip').textContent = cbtFlipped ? 'Показать страх' : 'Перевернуть';
+  }
+
+  function flipCbt() {
+    cbtFlipped = !cbtFlipped;
+    lastPracticeName = 'Переворот мыслей (КПТ)';
+    renderCbtCard();
+    triggerHaptic('light');
+    playSoftTone(cbtFlipped ? 440 : 330, 0.14);
+  }
+
+  document.getElementById('cbtCard').addEventListener('click', flipCbt);
+  document.getElementById('btnCbtFlip').addEventListener('click', flipCbt);
+  document.getElementById('btnCbtPrev').addEventListener('click', () => {
+    cbtIdx = (cbtIdx - 1 + CBT_CARDS.length) % CBT_CARDS.length;
+    cbtFlipped = false;
+    renderCbtCard();
+    triggerHaptic('light');
+  });
+  document.getElementById('btnCbtNext').addEventListener('click', () => {
+    cbtIdx = (cbtIdx + 1) % CBT_CARDS.length;
+    cbtFlipped = false;
+    renderCbtCard();
+    triggerHaptic('light');
+  });
+  renderCbtCard();
 
   // 1. 5-4-3-2-1 Checklist
   const G54321_DATA = [
@@ -1547,14 +2078,21 @@ input[type="range"] {
   renderBuilderOpts();
   applySyrokSvg();
 
-  // Game 4: Calm Pendulum (Canvas)
+  // Game 4: Calm Pendulum (Canvas + Telegram Native Accelerometer/Orientation + Browser Fallback)
   const pCanvas = document.getElementById('pendulumCanvas');
   const pCtx = pCanvas.getContext('2d');
   let pAngle = 0; // -1 to 1
+  let pVel = 0;
   let pTarget = 0;
   let pAuto = true;
+  let pTiltActive = false;
   let pDragging = false;
   let pTime = 0;
+  let pSensorReceived = false;
+  let tgAccelHandler = null;
+  let tgOrientHandler = null;
+  let winOrientHandler = null;
+  let winMotionHandler = null;
 
   function resizePendulumCanvas() {
     const rect = pCanvas.getBoundingClientRect();
@@ -1565,16 +2103,124 @@ input[type="range"] {
     pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  function applyTiltValue(normVal) {
+    if (!pTiltActive || pDragging) return;
+    pSensorReceived = true;
+    pTarget = Math.max(-0.95, Math.min(0.95, normVal));
+  }
+
+  function stopTiltSensors() {
+    pTiltActive = false;
+    const t = getTg();
+    if (t) {
+      try {
+        if (t.Accelerometer && t.Accelerometer.isStarted) t.Accelerometer.stop();
+        if (tgAccelHandler && t.offEvent) t.offEvent('accelerometerChanged', tgAccelHandler);
+      } catch (e) {}
+      try {
+        if (t.DeviceOrientation && t.DeviceOrientation.isStarted) t.DeviceOrientation.stop();
+        if (tgOrientHandler && t.offEvent) t.offEvent('deviceOrientationChanged', tgOrientHandler);
+      } catch (e) {}
+    }
+    if (winOrientHandler) window.removeEventListener('deviceorientation', winOrientHandler);
+    if (winMotionHandler) window.removeEventListener('devicemotion', winMotionHandler);
+    tgAccelHandler = null;
+    tgOrientHandler = null;
+    winOrientHandler = null;
+    winMotionHandler = null;
+    document.getElementById('btnTiltEnable').classList.remove('active');
+  }
+
+  function startTiltSensors() {
+    initTgIfReady();
+    stopTiltSensors();
+    pAuto = false;
+    pTiltActive = true;
+    pSensorReceived = false;
+    document.getElementById('btnPendulumAuto').textContent = 'Авто-качание: выкл';
+    document.getElementById('pendulumMode').textContent = 'Наклоняй телефон влево и вправо';
+
+    const t = getTg();
+    let startedNative = false;
+
+    // 1. Telegram Native Accelerometer (works reliably inside iOS & Android Mini Apps)
+    if (t && t.Accelerometer && typeof t.Accelerometer.start === 'function') {
+      try {
+        tgAccelHandler = () => {
+          const ax = Number(t.Accelerometer.x);
+          if (!Number.isNaN(ax)) {
+            // Tilting phone right makes gravity push ball right (adjust sign for natural roll)
+            applyTiltValue(ax / 5.5);
+          }
+        };
+        if (typeof t.onEvent === 'function') t.onEvent('accelerometerChanged', tgAccelHandler);
+        t.Accelerometer.start({ refresh_rate: 40 }, (ok) => {
+          if (ok) {
+            document.getElementById('pendulumMode').textContent = 'Акселерометр Telegram активен — наклоняй телефон';
+          }
+        });
+        startedNative = true;
+      } catch (e) {}
+    }
+
+    // 2. Telegram Native DeviceOrientation (secondary native fallback)
+    if (!startedNative && t && t.DeviceOrientation && typeof t.DeviceOrientation.start === 'function') {
+      try {
+        tgOrientHandler = () => {
+          const g = Number(t.DeviceOrientation.gamma); // radians
+          if (!Number.isNaN(g)) {
+            applyTiltValue(-g / 0.75);
+          }
+        };
+        if (typeof t.onEvent === 'function') t.onEvent('deviceOrientationChanged', tgOrientHandler);
+        t.DeviceOrientation.start({ refresh_rate: 40, need_absolute: false });
+        startedNative = true;
+      } catch (e) {}
+    }
+
+    // 3. Standard Web APIs (DeviceOrientation + DeviceMotion) as fallback
+    const attachWebListeners = () => {
+      winOrientHandler = (e) => {
+        if (typeof e.gamma === 'number' && !startedNative) {
+          applyTiltValue(-e.gamma / 32);
+        }
+      };
+      winMotionHandler = (e) => {
+        const ag = e.accelerationIncludingGravity;
+        if (ag && typeof ag.x === 'number' && !startedNative) {
+          applyTiltValue(ag.x / 5.5);
+        }
+      };
+      window.addEventListener('deviceorientation', winOrientHandler);
+      window.addEventListener('devicemotion', winMotionHandler);
+    };
+
+    if (!startedNative && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().then(res => {
+        if (res === 'granted') attachWebListeners();
+        else showToast('Доступ к датчику отклонён в системе');
+      }).catch(() => attachWebListeners());
+    } else if (!startedNative) {
+      attachWebListeners();
+    }
+
+    showToast('Датчик наклона включён — наклоняй телефон');
+    triggerHaptic('medium');
+  }
+
   function drawPendulum() {
     const w = pCanvas.clientWidth;
     const h = pCanvas.clientHeight;
     if (w > 0 && h > 0) {
       pCtx.clearRect(0, 0, w, h);
-      if (pAuto && !pDragging) {
+      if (pAuto && !pDragging && !pTiltActive) {
         pTime += 0.018;
         pTarget = Math.sin(pTime) * 0.85;
       }
-      pAngle += (pTarget - pAngle) * 0.08;
+      // Smooth spring-damped motion so tilt feels like a real heavy soothing drop
+      const force = (pTarget - pAngle) * 0.14;
+      pVel = (pVel + force) * 0.78;
+      pAngle += pVel;
 
       const cx = w / 2;
       const arcY = h * 0.22;
@@ -1617,7 +2263,9 @@ input[type="range"] {
   pCanvas.addEventListener('pointerdown', (e) => {
     pDragging = true;
     pAuto = false;
+    stopTiltSensors();
     document.getElementById('btnPendulumAuto').textContent = 'Авто-качание: выкл';
+    document.getElementById('pendulumMode').textContent = 'Управление: касание / мышь';
     updatePendulumFromClientX(e.clientX);
   });
   window.addEventListener('pointermove', (e) => {
@@ -1626,35 +2274,22 @@ input[type="range"] {
   window.addEventListener('pointerup', () => { pDragging = false; });
 
   document.getElementById('btnPendulumAuto').addEventListener('click', (e) => {
+    stopTiltSensors();
     pAuto = !pAuto;
     e.target.textContent = pAuto ? 'Авто-качание: вкл' : 'Авто-качание: выкл';
+    document.getElementById('pendulumMode').textContent = pAuto ? 'Управление: авто-качание' : 'Управление: касание / мышь';
     triggerHaptic('light');
   });
 
   document.getElementById('btnTiltEnable').addEventListener('click', () => {
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      DeviceOrientationEvent.requestPermission().then(res => {
-        if (res === 'granted') attachTiltListener();
-        else showToast('Доступ к датчику отклонён');
-      }).catch(() => showToast('Датчик доступен на смартфоне'));
-    } else if ('DeviceOrientationEvent' in window) {
-      attachTiltListener();
+    if (pTiltActive) {
+      stopTiltSensors();
+      document.getElementById('pendulumMode').textContent = 'Управление: касание / мышь';
+      showToast('Датчик наклона выключен');
     } else {
-      showToast('Используй касание или мышь');
+      startTiltSensors();
     }
   });
-
-  function attachTiltListener() {
-    pAuto = false;
-    document.getElementById('btnPendulumAuto').textContent = 'Авто-качание: выкл';
-    document.getElementById('pendulumMode').textContent = 'Управление: наклон телефона';
-    window.addEventListener('deviceorientation', (e) => {
-      if (typeof e.gamma === 'number') {
-        pTarget = Math.max(-0.92, Math.min(0.92, -e.gamma / 35));
-      }
-    });
-    showToast('Датчик наклона включён');
-  }
 
   window.addEventListener('resize', resizePendulumCanvas);
   window.addEventListener('load', () => {
