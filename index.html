@@ -363,6 +363,7 @@ input[type="range"] {
 
 <!-- Toast -->
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<audio id="bgAudio" loop playsinline preload="auto"></audio>
 
 <!-- Top Bar -->
 <header class="sticky top-0 z-30 backdrop-blur-md border-b" style="background: color-mix(in srgb, var(--bg) 88%, transparent); border-color: var(--border);">
@@ -1051,210 +1052,164 @@ input[type="range"] {
     } catch (e) {}
   }
 
-  // --- Peaceful Ambient Background Melody Engine (100% Web Audio, zero external files) ---
-  let ambientMaster = null;
-  let ambientOscs = [];
-  let ambientMelodyTimer = null;
-  let ambientStep = 0;
+  // --- iOS-Proof Native <audio> WAV Generator (works even with iPhone Silent Switch ON!) ---
+  const bgAudio = document.getElementById('bgAudio');
+  let melodyBlobUrl = null;
+  let brownBlobUrl = null;
 
-  // Warm C major pentatonic / lullaby notes (Hz)
-  const CALM_NOTES = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 392.00, 329.63];
-  const PAD_CHORDS = [
-    [130.81, 196.00, 246.94, 293.66], // Cmaj9
-    [174.61, 220.00, 261.63, 329.63], // Fmaj7
-    [146.83, 220.00, 261.63, 329.63], // Dm9
-    [196.00, 246.94, 293.66, 329.63]  // G6
-  ];
+  function encodeWavUrl(samples, sampleRate) {
+    const numSamples = samples.length;
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+    function writeStr(off, str) {
+      for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+    }
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // mono
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * 2, true);
+    let offset = 44;
+    for (let i = 0; i < numSamples; i++) {
+      const clamped = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF, true);
+      offset += 2;
+    }
+    const blob = new Blob([view], { type: 'audio/wav' });
+    return URL.createObjectURL(blob);
+  }
 
-  function playBellNote(freq) {
-    if (!soundEnabled || !audioCtx || !ambientMaster) return;
-    try {
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const overtone = audioCtx.createOscillator();
-      const filter = audioCtx.createBiquadFilter();
-      const env = audioCtx.createGain();
+  function buildMelodyUrl() {
+    if (melodyBlobUrl) return melodyBlobUrl;
+    const sr = 22050;
+    const dur = 16; // 16-second seamless calm loop
+    const n = sr * dur;
+    const samples = new Float32Array(n);
+    const twoPi = Math.PI * 2;
 
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      overtone.type = 'triangle';
-      overtone.frequency.setValueAtTime(freq * 2, now);
+    // Gentle warm pad chord progression (Cmaj9 -> Fmaj7 -> Am9 -> G6, 4s each)
+    const chords = [
+      [130.81, 196.00, 246.94, 293.66],
+      [174.61, 220.00, 261.63, 329.63],
+      [110.00, 164.81, 246.94, 261.63],
+      [196.00, 246.94, 293.66, 329.63]
+    ];
 
-      const overGain = audioCtx.createGain();
-      overGain.gain.setValueAtTime(0.12, now);
+    // Delicate kalimba/bell melody notes: [startSec, freq]
+    const bells = [
+      [0.4, 392.00], [2.4, 329.63], [4.4, 440.00], [6.4, 392.00],
+      [8.4, 329.63], [10.4, 293.66], [12.4, 392.00], [14.2, 329.63]
+    ];
 
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1100, now);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      const chordIdx = Math.min(3, Math.floor(t / 4));
+      const localT = t - chordIdx * 4;
+      // Smooth envelope per 4-second chord for zero clicks
+      const chordEnv = Math.sin(Math.PI * (localT / 4));
+      const breathLfo = 0.78 + 0.22 * Math.sin(twoPi * t / 8);
 
-      env.gain.setValueAtTime(0.0001, now);
-      env.gain.linearRampToValueAtTime(0.16, now + 0.14);
-      env.gain.exponentialRampToValueAtTime(0.0008, now + 3.4);
+      let pad = 0;
+      const c = chords[chordIdx];
+      for (let k = 0; k < c.length; k++) {
+        pad += Math.sin(twoPi * c[k] * t);
+      }
+      let val = (pad / 4) * 0.24 * (0.35 + 0.65 * chordEnv) * breathLfo;
 
-      osc.connect(filter);
-      overtone.connect(overGain);
-      overGain.connect(filter);
-      filter.connect(env);
-      env.connect(ambientMaster);
+      // Add soft bell chimes
+      for (let b = 0; b < bells.length; b++) {
+        const dt = t - bells[b][0];
+        if (dt >= 0 && dt < 2.6) {
+          const attack = Math.min(1, dt / 0.06);
+          const decay = Math.exp(-dt * 1.65);
+          const f = bells[b][1];
+          val += (Math.sin(twoPi * f * dt) + 0.18 * Math.sin(twoPi * f * 2 * dt)) * 0.22 * attack * decay;
+        }
+      }
+      samples[i] = val;
+    }
 
-      osc.start(now);
-      overtone.start(now);
-      osc.stop(now + 3.5);
-      overtone.stop(now + 3.5);
-    } catch (e) {}
+    // 0.25s edge crossfade for completely seamless looping
+    const fade = Math.floor(sr * 0.25);
+    for (let i = 0; i < fade; i++) {
+      const ratio = i / fade;
+      samples[i] = samples[i] * ratio + samples[n - fade + i] * (1 - ratio);
+    }
+
+    melodyBlobUrl = encodeWavUrl(samples, sr);
+    return melodyBlobUrl;
+  }
+
+  function buildBrownUrl() {
+    if (brownBlobUrl) return brownBlobUrl;
+    const sr = 22050;
+    const dur = 8; // 8-second seamless warm brown noise loop
+    const n = sr * dur;
+    const raw = new Float32Array(n);
+    let last = 0;
+    for (let i = 0; i < n; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.028 * white) / 1.028;
+      raw[i] = last * 3.8;
+    }
+    // Gentle single-pole lowpass (~340 Hz) for cozy ocean/rain warmth
+    const samples = new Float32Array(n);
+    const alpha = 0.09;
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      lp = lp + alpha * (raw[i] - lp);
+      samples[i] = lp * 1.15;
+    }
+    // Seamless 0.3s crossfade at loop boundary
+    const fade = Math.floor(sr * 0.3);
+    for (let i = 0; i < fade; i++) {
+      const ratio = i / fade;
+      samples[i] = samples[i] * ratio + samples[n - fade + i] * (1 - ratio);
+    }
+    brownBlobUrl = encodeWavUrl(samples, sr);
+    return brownBlobUrl;
   }
 
   function startAmbientMusic() {
     try {
-      const ctx = ensureAudioCtx();
-      if (!ctx) return;
-      stopAmbientMusic(true);
-
-      const now = ctx.currentTime;
-      ambientMaster = ctx.createGain();
-      ambientMaster.gain.setValueAtTime(0.0001, now);
-      ambientMaster.gain.linearRampToValueAtTime(0.28, now + 1.2);
-      ambientMaster.connect(ctx.destination);
-
-      // Warm low-passed breathing pad (4 gentle oscillators)
-      const padFilter = ctx.createBiquadFilter();
-      padFilter.type = 'lowpass';
-      padFilter.frequency.setValueAtTime(420, now);
-
-      const padGain = ctx.createGain();
-      padGain.gain.setValueAtTime(0.22, now);
-
-      // Slow breathing LFO (10-second gentle swell)
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(0.1, now);
-      lfoGain.gain.setValueAtTime(0.06, now);
-      lfo.connect(lfoGain);
-      lfoGain.connect(padGain.gain);
-      lfo.start(now);
-
-      padFilter.connect(padGain);
-      padGain.connect(ambientMaster);
-
-      ambientOscs = [lfo];
-      PAD_CHORDS[0].forEach((freq, idx) => {
-        const o = ctx.createOscillator();
-        o.type = idx % 2 === 0 ? 'sine' : 'triangle';
-        o.frequency.setValueAtTime(freq, now);
-        o.connect(padFilter);
-        o.start(now);
-        ambientOscs.push(o);
-      });
-
-      // Gentle repeating melody + slow chord drift every 3.2 seconds
-      ambientStep = 0;
-      playBellNote(CALM_NOTES[0]);
-      ambientMelodyTimer = setInterval(() => {
-        if (!soundEnabled || !audioCtx) return;
-        ambientStep += 1;
-        const note = CALM_NOTES[ambientStep % CALM_NOTES.length];
-        playBellNote(note);
-
-        // Shift pad chord gently every 4 melody notes (~12.8s)
-        if (ambientStep % 4 === 0 && ambientOscs.length >= 5) {
-          const chord = PAD_CHORDS[(ambientStep / 4) % PAD_CHORDS.length];
-          const t = audioCtx.currentTime;
-          for (let i = 0; i < 4; i++) {
-            ambientOscs[i + 1].frequency.setTargetAtTime(chord[i], t, 1.4);
-          }
-        }
-      }, 3200);
+      const url = buildMelodyUrl();
+      bgAudio.pause();
+      bgAudio.src = url;
+      bgAudio.volume = 0.72;
+      const p = bgAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => showToast('Нажми на кнопку звука ещё раз'));
+      }
     } catch (e) {}
   }
-
-  let brownNode = null;
-  let brownGain = null;
 
   function startBrownNoise() {
     try {
-      const ctx = ensureAudioCtx();
-      if (!ctx) return;
-      stopAmbientMusic(true);
-      stopBrownNoise(true);
-
-      // Generate 4 seconds of smooth Brownian (red/brown) noise
-      const bufferSize = ctx.sampleRate * 4;
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      let lastOut = 0.0;
-      for (let i = 0; i < bufferSize; i++) {
-        const white = Math.random() * 2 - 1;
-        data[i] = (lastOut + (0.02 * white)) / 1.02;
-        lastOut = data[i];
-        data[i] *= 3.2; // gentle loudness normalization
+      const url = buildBrownUrl();
+      bgAudio.pause();
+      bgAudio.src = url;
+      bgAudio.volume = 0.75;
+      const p = bgAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => showToast('Нажми на кнопку звука ещё раз'));
       }
-
-      const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
-      noise.loop = true;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(320, ctx.currentTime);
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 1.0);
-
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
-      noise.start();
-
-      brownNode = noise;
-      brownGain = gain;
     } catch (e) {}
   }
 
-  function stopBrownNoise(immediate) {
-    if (brownGain && audioCtx) {
-      const g = brownGain;
-      const n = brownNode;
-      brownGain = null;
-      brownNode = null;
-      try {
-        const now = audioCtx.currentTime;
-        g.gain.cancelScheduledValues(now);
-        g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), now);
-        if (immediate) {
-          g.gain.setValueAtTime(0.0001, now);
-          if (n) n.stop();
-        } else {
-          g.gain.linearRampToValueAtTime(0.0001, now + 0.5);
-          setTimeout(() => { try { if (n) n.stop(); } catch (e) {} }, 550);
-        }
-      } catch (e) {}
-    }
+  function stopAmbientMusic() {
+    try { bgAudio.pause(); } catch (e) {}
   }
 
-  function stopAmbientMusic(immediate) {
-    clearInterval(ambientMelodyTimer);
-    ambientMelodyTimer = null;
-    if (ambientMaster && audioCtx) {
-      const m = ambientMaster;
-      const oscs = ambientOscs;
-      ambientMaster = null;
-      ambientOscs = [];
-      try {
-        const now = audioCtx.currentTime;
-        m.gain.cancelScheduledValues(now);
-        m.gain.setValueAtTime(Math.max(m.gain.value, 0.0001), now);
-        if (immediate) {
-          m.gain.setValueAtTime(0.0001, now);
-          oscs.forEach(o => { try { o.stop(); } catch (e) {} });
-        } else {
-          m.gain.linearRampToValueAtTime(0.0001, now + 0.5);
-          setTimeout(() => {
-            oscs.forEach(o => { try { o.stop(); } catch (e) {} });
-          }, 550);
-        }
-      } catch (e) {}
-    }
+  function stopBrownNoise() {
+    try { bgAudio.pause(); } catch (e) {}
   }
 
   // --- Theme & Sound Toggles ---
