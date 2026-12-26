@@ -3,6 +3,24 @@
 
   // --- Telegram WebApp Bridge (dynamic lookup so async SDK always works!) ---
   let tgInitialized = false;
+  let fogVisible = false;
+  let swipesDisabledByFog = false;
+
+  // Telegram can begin a native sheet gesture before the first pointermove.
+  function syncFogSwipes() {
+    const tg = getTg();
+    if (!tg || !tg.disableVerticalSwipes || !tg.enableVerticalSwipes) return;
+    try {
+      if (tg.isVersionAtLeast && !tg.isVersionAtLeast('7.7')) return;
+      if (fogVisible && !swipesDisabledByFog && tg.isVerticalSwipesEnabled !== false) {
+        tg.disableVerticalSwipes();
+        swipesDisabledByFog = true;
+      } else if (!fogVisible && swipesDisabledByFog) {
+        tg.enableVerticalSwipes();
+        swipesDisabledByFog = false;
+      }
+    } catch { /* Older clients still use canvas touch handling. */ }
+  }
   function getTg() {
     return (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
   }
@@ -10,6 +28,7 @@
     const t = getTg();
     if (!t || tgInitialized) return;
     tgInitialized = true;
+    syncFogSwipes();
     try {
       t.ready();
       t.expand();
@@ -1480,10 +1499,12 @@
     }
   }
   function cancelGestures() {
-    fogWiping = pDragging = false;
-    fogLastPt = null;
+    pDragging = false;
+    finishFogStroke();
   }
   function syncGames(suspended = false) {
+    fogVisible = !suspended && !document.hidden && activeView === 'games' && activeGameTab === 'fog';
+    syncFogSwipes();
     cancelGestures();
     if (!suspended && pendulumVisible()) {
       resizePendulumCanvas();
@@ -1508,7 +1529,7 @@
     if (breathRunning) stopBreathing(false);
     if (bfRunning) stopButterfly(false);
   }
-  window.addEventListener('pointercancel', cancelGestures);
+  window.addEventListener('pointercancel', () => { pDragging = false; });
   window.addEventListener('resize', () => {
     if (pendulumVisible()) resizePendulumCanvas();
     if (activeView === 'games' && activeGameTab === 'fog') initFogCanvas(false);
@@ -1543,7 +1564,7 @@
   const fogCanvas = document.getElementById('fogCanvas');
   const fogCtx = fogCanvas.getContext('2d');
   let fogInitialized = false;
-  let fogWiping = false;
+  let fogPointer = null;
   let fogLastPt = null;
   let fogClearedDone = false;
   let fogSampleTick = 0;
@@ -1640,30 +1661,41 @@
     } catch (e) {}
   }
 
-  fogCanvas.addEventListener('pointerdown', (e) => {
+  function finishFogStroke(e) {
+    if (fogPointer === null || (e && e.pointerId !== fogPointer)) return;
+    const id = fogPointer;
+    fogPointer = null;
+    fogLastPt = null;
+    if (fogCanvas.hasPointerCapture?.(id)) fogCanvas.releasePointerCapture(id);
+    measureFogCleared();
+  }
+
+  // Keep scroll prevention scoped to touches that start on the glass.
+  fogCanvas.addEventListener('touchmove', e => {
+    if (fogVisible && e.cancelable) e.preventDefault();
+  }, { passive: false });
+
+  fogCanvas.addEventListener('pointerdown', e => {
+    if (!fogVisible || fogPointer !== null || e.button !== 0) return;
+    if (e.cancelable) e.preventDefault();
     initFogCanvas(false);
-    fogWiping = true;
+    fogPointer = e.pointerId;
+    try { fogCanvas.setPointerCapture(e.pointerId); } catch { /* window fallback */ }
     fogLastPt = getFogPt(e);
     wipeMist(fogLastPt, fogLastPt);
     triggerHaptic('light');
   });
 
-  window.addEventListener('pointermove', (e) => {
-    if (!fogWiping || !fogLastPt) return;
+  window.addEventListener('pointermove', e => {
+    if (e.pointerId !== fogPointer || !fogLastPt) return;
     const pt = getFogPt(e);
     wipeMist(fogLastPt, pt);
     fogLastPt = pt;
-    fogSampleTick += 1;
-    if (fogSampleTick % 8 === 0) measureFogCleared();
+    if (++fogSampleTick % 8 === 0) measureFogCleared();
   });
-
-  window.addEventListener('pointerup', () => {
-    if (fogWiping) {
-      fogWiping = false;
-      fogLastPt = null;
-      measureFogCleared();
-    }
-  });
+  window.addEventListener('pointerup', finishFogStroke);
+  window.addEventListener('pointercancel', finishFogStroke);
+  fogCanvas.addEventListener('lostpointercapture', finishFogStroke);
 
   document.getElementById('btnFogReset').addEventListener('click', () => {
     initFogCanvas(true);
