@@ -415,6 +415,12 @@
   const anxietyAdvice = document.getElementById('anxietyAdvice');
 
   function updateAnxietyUI(val) {
+    byId('anxietyBadge').textContent = (val === null ? '?' : val) + ' / 10';
+    anxietySlider.setAttribute('aria-valuetext', val === null ? 'Оценка не выбрана' : val + ' из 10');
+    if (val === 0) {
+      anxietyAdvice.textContent = 'Сейчас спокойно. Можно просто побыть здесь или выбрать практику.';
+      return;
+    }
     if (val === null) {
       anxietyAdvice.textContent = 'Можно выбрать оценку или сразу перейти к практике.';
       return;
@@ -429,7 +435,17 @@
     }
   }
   const scoreOf = el => el.value === '' ? null : Number(el.value);
-  anxietySlider.addEventListener('change', () => updateAnxietyUI(scoreOf(anxietySlider)));
+  // The home slider only guides navigation. A tap on the initial stop selects zero.
+  const showHomeScore = () => updateAnxietyUI(Number(anxietySlider.value));
+  anxietySlider.addEventListener('input', showHomeScore);
+  anxietySlider.addEventListener('click', showHomeScore);
+  anxietySlider.addEventListener('keydown', e => {
+    if (e.key === 'Home' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (e.key === 'Home') anxietySlider.value = '0';
+      showHomeScore();
+    }
+  });
   const sessions = new Map();
   function beginPractice(key, practice) {
     if (sessions.has(key)) return;
@@ -445,7 +461,7 @@
   }
   function resetScores() {
     ['ground', 'breath', 'tipp'].forEach(endPractice);
-    anxietySlider.value = '';
+    anxietySlider.value = '0';
     updateAnxietyUI(null);
     byId('checkinAfterSlider').value = '';
     byId('checkinBeforeVal').textContent = '';

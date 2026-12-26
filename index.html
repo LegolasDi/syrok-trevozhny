@@ -51,8 +51,10 @@
     <div class="card p-5 space-y-3">
       <div class="flex items-center justify-between">
         <label for="anxietySlider" class="font-semibold text-sm sm:text-base">Насколько сильно накрыло сейчас?</label>
-        <select class="score-select" id="anxietySlider"><option value="">Выбрать</option></select>
+        <output for="anxietySlider" id="anxietyBadge" class="px-3 py-1 rounded-full text-sm font-bold shrink-0" style="background: var(--accent-soft); color: var(--accent-dark); white-space: nowrap;">? / 10</output>
       </div>
+      <input id="anxietySlider" type="range" min="0" max="10" step="1" value="0" autocomplete="off"
+        aria-valuetext="Оценка не выбрана" class="w-full cursor-pointer" style="display: block; height: 40px; margin: 0; touch-action: pan-y;">
 
       <div class="flex justify-between text-xs" style="color: var(--mute);">
         <span>0 · спокойно</span>
@@ -655,6 +657,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.1.1"></script>
+<script src="app.js?v=1.1.2"></script>
 </body>
 </html>
