@@ -409,3 +409,55 @@ button:disabled { opacity: .55; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Living Syrok */
+.syrok-scene {
+  --hill:#c8ddcc; --land:#e6efe4;
+  position:relative; display:block; width:100%; height:clamp(163px,46vw,198px);
+  padding:0; overflow:hidden; isolation:isolate; touch-action:manipulation;
+  background:linear-gradient(#c2e2de,#fff1cf 62%);
+}
+.syrok-scene:focus-visible { outline-offset:-5px }
+.syrok-scene>svg { display:block; width:100%; height:100%; overflow:visible; pointer-events:none }
+.dark .syrok-scene, .syrok-scene[data-mood="sleep"] {
+  --hill:#355853; --land:#28453f;
+  background:linear-gradient(#142d38,#577971 73%);
+}
+.syrok-touch {
+  position:absolute; right:9px; bottom:8px; padding:5px 9px;
+  border-radius:20px; background:var(--surface); color:var(--ink-2); font-size:11px; font-weight:600;
+}
+.syrok-scene[data-mood] .syrok-touch { display:none }
+.syrok-scene .moon, .dark .syrok-scene .sun, .syrok-scene[data-mood="sleep"] .sun {display:none}
+.dark .syrok-scene .moon, .syrok-scene[data-mood="sleep"] .moon {display:inline}
+.syrok-body { animation:syrokRest 5.6s ease-in-out infinite }
+.syrok-face { transform-origin:180px 92px; transition:transform .55s ease }
+.syrok-blanket { transition:transform .5s ease }
+.syrok-scene .awake { transform-origin:180px 63px; animation:syrokBlink 6.7s infinite }
+.syrok-scene .asleep, .syrok-dream, .syrok-tea { opacity:0 }
+.syrok-dream, .syrok-tea { transform:translateY(8px); transition:opacity .28s, transform .48s }
+[data-mood="tea"] .syrok-tea, [data-mood="sleep"] .syrok-dream { opacity:1; transform:none }
+[data-mood="tea"] .steam { animation:syrokSteam 2.6s ease-out infinite }
+[data-mood="sleep"] .syrok-face { transform:translateY(5px) rotate(9deg) }
+[data-mood="hug"] .syrok-face { transform:translateY(4px) rotate(-5deg) }
+[data-mood="hug"] .syrok-blanket { transform:translateY(-10px) }
+[data-mood="sleep"] .syrok-blanket { transform:translateY(-5px) }
+[data-mood="sleep"] .awake, [data-mood="hug"] .awake { opacity:0 }
+[data-mood="sleep"] .asleep, [data-mood="hug"] .asleep { opacity:1 }
+.syrok-scene .sparks { animation:syrokStars 4s ease-in-out infinite }
+.syrok-scene.paused *, .syrok-scene.paused .awake { animation-play-state:paused !important }
+@keyframes syrokRest { 0%,100% { transform:translateY(1px) } 43% { transform:translateY(-3px) } }
+@keyframes syrokBlink { 0%,34%,37%,83%,86%,100% {transform:scaleY(1)} 35.5%,84.5% {transform:scaleY(.08)} }
+@keyframes syrokSteam { 0% {opacity:0} 30% {opacity:1} 100% {opacity:0;transform:translateY(-10px)} }
+@keyframes syrokStars { 0%,100% {opacity:.38} 50% {opacity:1} }
+#breathOrb .syrok-buddy { width:80px; height:68px; display:block; flex:none }
+#breathOrb.with-buddy { gap:0 }
+#breathOrb.with-buddy #breathSecLabel { margin:0; line-height:1.1 }
+#buddyPhase .text-sm { font-size:16px }
+#buddyPhase { margin:0 0 10px; color:var(--ink); font-weight:600 }
+#buddyToggle { margin-top:10px; border:1px solid var(--border); border-radius:22px; padding:10px 16px; font-size:13px }
+#buddyToggle[aria-pressed="true"] {background:var(--accent-soft); color:var(--accent-dark)}
+@media(prefers-reduced-motion:reduce) {
+  #breathOrb { transform:none !important }
+  .syrok-scene * { animation:none !important; transition:none !important }
+}

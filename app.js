@@ -383,6 +383,7 @@
     if (!views.includes(target)) return;
     if (activeView === 'breathing' && target !== 'breathing') stopBreathing(true);
     activeView = target;
+    syncScene();
     views.forEach(v => {
       document.getElementById('view-' + v).classList.toggle('hidden', v !== target);
     });
@@ -1973,7 +1974,10 @@
     const entry = { ...session, after, date, savedAt: now.toISOString() };
     if (!persistState({ ...appState, history: [entry, ...appState.history] })) return;
     closeCheckin();
-    if (key === 'breath') stopBreathing(true);
+    if (key === 'breath') {
+      if (breathCycles > 0) showGreeting(1, 'Спасибо, что подышали вместе. Можно остановиться здесь и немного отдохнуть.');
+      stopBreathing(true);
+    }
     if (key === 'ground') {
       endPractice('ground');
       g54321State = G54321_DATA.map(g => Array(g.count).fill(false));
@@ -1984,5 +1988,48 @@
     showToast('Сохранено на устройстве');
     triggerHaptic('success');
   });
+
+  // Living Syrok uses no extra frame loop, storage or network requests.
+  const scene = byId('syrokScene');
+  const words = byId('syrokWords');
+  const greetings = [
+    ['', words.textContent],
+    ['hug', 'Подвинусь немного. Под этим пледом хватит места для двоих.'],
+    ['tea', 'Я заварил чай. Пока он остывает, можно никуда не спешить.'],
+    ['sleep', 'Я прикрою глаза на минутку. Если понадоблюсь, просто коснись меня.']
+  ];
+  let greeting = 0;
+  function showGreeting(index, message) {
+    greeting = index;
+    const [mood, text] = greetings[index];
+    if (mood) scene.dataset.mood = mood;
+    else delete scene.dataset.mood;
+    words.textContent = message || text;
+  }
+  scene.addEventListener('click', () => {
+    showGreeting((greeting + 1) % greetings.length);
+    triggerHaptic('light');
+  });
+  function syncScene() {
+    scene.classList.toggle('paused', document.hidden || activeView !== 'sos');
+  }
+  document.addEventListener('visibilitychange', syncScene);
+  window.addEventListener('pagehide', () => scene.classList.add('paused'));
+  window.addEventListener('pageshow', syncScene);
+  syncScene();
+
+  // The buddy rides the existing breathing orb, including pauses and double inhales.
+  const buddyToggle = byId('buddyToggle');
+  const buddyPhase = byId('buddyPhase');
+  function setBuddy(enabled) {
+    buddyToggle.setAttribute('aria-pressed', String(enabled));
+    breathOrb.classList.toggle('with-buddy', enabled);
+    byId('buddyArt').style.display = enabled ? 'block' : 'none';
+    buddyPhase.hidden = !enabled;
+    if (enabled) buddyPhase.appendChild(breathPhaseLabel);
+    else breathOrb.insertBefore(breathPhaseLabel, breathSecLabel);
+  }
+  buddyToggle.addEventListener('click', () => setBuddy(buddyToggle.getAttribute('aria-pressed') !== 'true'));
+  setBuddy(true);
 
 })();
