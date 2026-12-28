@@ -468,8 +468,24 @@ button:disabled { opacity: .55; cursor: default; }
   --inset-t: max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px));
 }
 body.pb-24 {
+  display:flex;
+  flex-direction:column;
+  --nav-space: calc(44px + 1rem + 1px);
   min-height: 100dvh;
-  padding: 0 env(safe-area-inset-right, 0px) calc(6rem + var(--inset-b)) env(safe-area-inset-left, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) calc(var(--nav-space) + var(--inset-b)) env(safe-area-inset-left, 0px);
+}
+main.max-w-xl {
+  display:flex;
+  flex-direction:column;
+  flex:1 0 auto;
+  width:100%;
+}
+/* Hidden sibling sections still match the general spacing rule. */
+main > #view-games { margin-top:0 }
+main > footer.text-center {
+  margin-top:auto;
+  padding:24px 0 14px;
+  text-wrap:balance;
 }
 header { padding-top:var(--inset-t); background:var(--bg) }
 header > div.h-14 { height:auto; min-height:56px; padding-block:4px }
@@ -522,6 +538,7 @@ main .card, .soft-panel, #anchorList { overflow-wrap:anywhere }
 }
 @media(max-height:480px) {
   header.sticky { position:static }
+  body.pb-24 { --nav-space:49px }
   nav .grid { padding-block:2px }
 }
 @supports not (background: color-mix(in srgb, black, white)) {
