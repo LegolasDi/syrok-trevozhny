@@ -6,7 +6,7 @@
 
 <title>Сырок тревожный — Telegram Mini App</title>
 <link rel="stylesheet" href="styles.css?v=1.1.5">
-<link rel="preload" href="app.js?v=1.1.5" as="script">
+<link rel="preload" href="app.js?v=1.1.6" as="script">
 <script id="telegramBridge" src="https://telegram.org/js/telegram-web-app.js" async></script>
 </head>
 <body class="pb-24">
@@ -578,7 +578,7 @@
     <!-- Game 4: Calm Pendulum (Canvas + Tilt/Touch) -->
     <div id="game-pendulum" class="hidden card p-5">
       <h2 class="font-serif-title font-bold">Спокойный маятник</h2>
-      <p id="pendulumMode" role="status" class="text-sm">Нажми «Наклон», чтобы управлять каплей с телефона.</p>
+      <p id="pendulumMode" role="status" class="text-sm">Подключаю датчик наклона…</p>
       <div class="pendulum-controls" role="group" aria-label="Режим управления">
         <button id="btnTiltEnable" type="button" aria-pressed="false">Наклон</button>
         <button id="btnPendulumTouch" type="button" aria-pressed="true">Касание</button>
@@ -738,6 +738,6 @@
   </div>
 </div>
 
-<script src="app.js?v=1.1.5"></script>
+<script src="app.js?v=1.1.6"></script>
 </body>
 </html>
