@@ -1288,19 +1288,173 @@
   let pAngle = 0; // -1 to 1
   let pVel = 0;
   let pTarget = 0;
-  let pAuto = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (!pAuto) {
-    byId('btnPendulumAuto').textContent = 'Авто-качание: выкл';
-    byId('pendulumMode').textContent = 'Управление касанием';
-  }
-  let pTiltActive = false;
+  let pMode = 'touch';
   let pDragging = false;
   let pTime = 0;
-  let pSensorReceived = false;
-  let tgAccelHandler = null;
-  let tgOrientHandler = null;
-  let winOrientHandler = null;
-  let winMotionHandler = null;
+  let tiltSession = null;
+  let preferTilt = true;
+  let needsPermission = false;
+  const pStatus = byId('pendulumMode');
+  const pButtons = { tilt: byId('btnTiltEnable'), touch: byId('btnPendulumTouch'), auto: byId('btnPendulumAuto') };
+  function showMode(mode, hint) {
+    pMode = mode;
+    for (const key of Object.keys(pButtons)) {
+      pButtons[key].setAttribute('aria-pressed', String(key === mode));
+    }
+    pStatus.textContent = hint;
+  }
+
+  function stopTiltSensors() {
+    const old = tiltSession;
+    tiltSession = null;
+    if (old) old.cleanup();
+  }
+
+  function selectMode(mode, hint) {
+    stopTiltSensors();
+    pDragging = false;
+    pTarget = pAngle;
+    pVel = 0;
+    if (mode === 'auto') pTime = Math.asin(Math.max(-1, Math.min(1, pAngle / .85)));
+    showMode(mode, hint || (mode === 'auto'
+      ? 'Капля качается сама. Следи за ней в удобном ритме.'
+      : 'Проведи пальцем по дуге, чтобы сдвинуть каплю.'));
+  }
+
+  // Project device gravity onto the horizontal axis of the current screen.
+  function horizontalTilt(x, y) {
+    const angle = window.screen?.orientation?.angle ?? window.orientation ?? 0;
+    switch ((angle + 360) % 360) {
+      case 90: return y;
+      case 270: return Number.isFinite(y) ? -y : null;
+      case 180: return Number.isFinite(x) ? -x : null;
+      default: return x;
+    }
+  }
+  function orientationTilt(gamma, beta, unit) {
+    if (!Number.isFinite(gamma) || !Number.isFinite(beta)) return null;
+    return horizontalTilt(Math.sin(gamma * unit) * Math.cos(beta * unit), Math.sin(beta * unit));
+  }
+
+  function startTiltSensors(userTap = false) {
+    if (!pendulumVisible()) return;
+    selectMode('tilt', 'Подключаю датчик наклона…');
+    const tg = getTg();
+    let nativeAttempted = false;
+    const session = { cleanup() {} };
+    tiltSession = session;
+    const current = () => session === tiltSession && pendulumVisible();
+    function fallback(message) {
+      if (!current()) return;
+      selectMode('touch', message || 'Нет сигнала. Веди каплю пальцем или нажми «Наклон» еще раз.');
+    }
+
+    function listen(attach, next) {
+      if (!current()) return;
+      let active = true, received = false, timer;
+      const releases = [];
+      const valid = () => active && current();
+      session.cleanup = () => {
+        active = false;
+        clearTimeout(timer);
+        for (const release of releases) { try { release(); } catch {} }
+      };
+      function failed() {
+        if (!valid()) return;
+        session.cleanup();
+        next();
+      }
+      function sample(value) {
+        if (!valid() || !Number.isFinite(value)) return;
+        if (!received) {
+          received = true;
+          pStatus.textContent = 'Слегка наклони телефон влево или вправо. Капля последует за наклоном.';
+        }
+        // Positive angles on the canvas point left.
+        pTarget = Math.abs(value) < .015 ? 0 : Math.max(-.95, Math.min(.95, -value / .48));
+        clearTimeout(timer);
+        timer = setTimeout(failed, 3500);
+      }
+      timer = setTimeout(failed, 1800);
+      try { attach(sample, failed, fn => releases.push(fn), valid); } catch { failed(); }
+    }
+
+    function browser() {
+      if (!current()) return;
+      const api = window.DeviceOrientationEvent;
+      const permission = api?.requestPermission ? api : window.DeviceMotionEvent;
+      function attachBrowser() {
+        listen((sample, fail, release) => {
+          let orientationSeen = false;
+          function orientation(e) {
+            const value = orientationTilt(e.gamma, e.beta, Math.PI / 180);
+            if (Number.isFinite(value)) { orientationSeen = true; sample(value); }
+          }
+          function motion(e) {
+            const a = e.accelerationIncludingGravity;
+            if (orientationSeen || !a || !Number.isFinite(a.x) || !Number.isFinite(a.y)) return;
+            sample(horizontalTilt(-a.x / 9.81, a.y / 9.81));
+          }
+          window.addEventListener('deviceorientation', orientation);
+          window.addEventListener('devicemotion', motion);
+          release(() => window.removeEventListener('deviceorientation', orientation));
+          release(() => window.removeEventListener('devicemotion', motion));
+        }, () => fallback());
+      }
+      if (typeof permission?.requestPermission !== 'function') return attachBrowser();
+      if (!userTap || nativeAttempted) {
+        needsPermission = true;
+        fallback('Для доступа к движению нажми «Наклон» и подтверди запрос телефона.');
+        return;
+      }
+      const denied = () => fallback('Доступ к движению закрыт. Можно вести каплю пальцем.');
+      try {
+        permission.requestPermission().then(result => {
+          if (!current()) return;
+          if (result === 'granted') { needsPermission = false; attachBrowser(); }
+          else denied();
+        }).catch(denied);
+      } catch { denied(); }
+    }
+
+    function nativeSensor(name, event, read, next) {
+      if (!current()) return;
+      const sensor = tg?.[name];
+      if (!sensor?.start || !tg.onEvent || !tg.offEvent || (tg.isVersionAtLeast && !tg.isVersionAtLeast('8.0'))) {
+        next();
+        return;
+      }
+      listen((sample, fail, release, valid) => {
+        nativeAttempted = true;
+        const changed = () => sample(read(sensor));
+        const stop = () => sensor.stop();
+        tg.onEvent(event + 'Changed', changed);
+        release(() => tg.offEvent(event + 'Changed', changed));
+        tg.onEvent(event + 'Failed', fail);
+        release(() => tg.offEvent(event + 'Failed', fail));
+        release(stop);
+        const params = { refresh_rate: 40 };
+        if (name === 'DeviceOrientation') params.need_absolute = false;
+        sensor.start(params, ok => {
+          if (!ok) fail();
+          else if (!valid() && !tiltSession) { try { stop(); } catch {} }
+        });
+      }, next);
+    }
+
+    function accelerometer() {
+      nativeSensor('Accelerometer', 'accelerometer', a => {
+        if (!Number.isFinite(a.x) || !Number.isFinite(a.y)) return null;
+        return horizontalTilt(-a.x / 9.81, a.y / 9.81);
+      }, browser);
+    }
+    if (userTap && needsPermission) {
+      browser();
+    } else {
+      nativeSensor('DeviceOrientation', 'deviceOrientation',
+        s => orientationTilt(s.gamma, s.beta, 1), accelerometer);
+    }
+  }
 
   function resizePendulumCanvas() {
     const rect = pCanvas.getBoundingClientRect();
@@ -1311,115 +1465,6 @@
     pCanvas.width = Math.round(rect.width * dpr);
     pCanvas.height = Math.round(rect.height * dpr);
     pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  function applyTiltValue(normVal) {
-    if (!pTiltActive || pDragging) return;
-    pSensorReceived = true;
-    pTarget = Math.max(-0.95, Math.min(0.95, normVal));
-  }
-
-  function stopTiltSensors() {
-    pTiltActive = false;
-    const t = getTg();
-    if (t) {
-      try {
-        if (t.Accelerometer && t.Accelerometer.isStarted) t.Accelerometer.stop();
-        if (tgAccelHandler && t.offEvent) t.offEvent('accelerometerChanged', tgAccelHandler);
-      } catch (e) {}
-      try {
-        if (t.DeviceOrientation && t.DeviceOrientation.isStarted) t.DeviceOrientation.stop();
-        if (tgOrientHandler && t.offEvent) t.offEvent('deviceOrientationChanged', tgOrientHandler);
-      } catch (e) {}
-    }
-    if (winOrientHandler) window.removeEventListener('deviceorientation', winOrientHandler);
-    if (winMotionHandler) window.removeEventListener('devicemotion', winMotionHandler);
-    tgAccelHandler = null;
-    tgOrientHandler = null;
-    winOrientHandler = null;
-    winMotionHandler = null;
-    document.getElementById('btnTiltEnable').classList.remove('active');
-  }
-
-  function startTiltSensors() {
-    initTgIfReady();
-    stopTiltSensors();
-    pAuto = false;
-    pTiltActive = true;
-    pSensorReceived = false;
-    document.getElementById('btnPendulumAuto').textContent = 'Авто-качание: выкл';
-    document.getElementById('pendulumMode').textContent = 'Наклоняй телефон влево и вправо';
-
-    const t = getTg();
-    let startedNative = false;
-
-    // 1. Telegram Native Accelerometer (works reliably inside iOS & Android Mini Apps)
-    if (t && t.Accelerometer && typeof t.Accelerometer.start === 'function') {
-      try {
-        tgAccelHandler = () => {
-          const ax = Number(t.Accelerometer.x);
-          if (!Number.isNaN(ax)) {
-            // Tilting phone right makes gravity push ball right (adjust sign for natural roll)
-            applyTiltValue(ax / 5.5);
-          }
-        };
-        if (typeof t.onEvent === 'function') t.onEvent('accelerometerChanged', tgAccelHandler);
-        t.Accelerometer.start({ refresh_rate: 40 }, (ok) => {
-          if (ok && !pTiltActive) { t.Accelerometer.stop(); return; }
-          if (ok) {
-            document.getElementById('pendulumMode').textContent = 'Акселерометр Telegram активен — наклоняй телефон';
-          }
-        });
-        startedNative = true;
-      } catch (e) {}
-    }
-
-    // 2. Telegram Native DeviceOrientation (secondary native fallback)
-    if (!startedNative && t && t.DeviceOrientation && typeof t.DeviceOrientation.start === 'function') {
-      try {
-        tgOrientHandler = () => {
-          const g = Number(t.DeviceOrientation.gamma); // radians
-          if (!Number.isNaN(g)) {
-            applyTiltValue(-g / 0.75);
-          }
-        };
-        if (typeof t.onEvent === 'function') t.onEvent('deviceOrientationChanged', tgOrientHandler);
-        t.DeviceOrientation.start({ refresh_rate: 40, need_absolute: false }, ok => {
-          if (ok && !pTiltActive) t.DeviceOrientation.stop();
-        });
-        startedNative = true;
-      } catch (e) {}
-    }
-
-    // 3. Standard Web APIs (DeviceOrientation + DeviceMotion) as fallback
-    const attachWebListeners = () => {
-      if (!pTiltActive || !pendulumVisible() || winOrientHandler) return;
-      winOrientHandler = (e) => {
-        if (typeof e.gamma === 'number' && !startedNative) {
-          applyTiltValue(-e.gamma / 32);
-        }
-      };
-      winMotionHandler = (e) => {
-        const ag = e.accelerationIncludingGravity;
-        if (ag && typeof ag.x === 'number' && !startedNative) {
-          applyTiltValue(ag.x / 5.5);
-        }
-      };
-      window.addEventListener('deviceorientation', winOrientHandler);
-      window.addEventListener('devicemotion', winMotionHandler);
-    };
-
-    if (!startedNative && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      DeviceOrientationEvent.requestPermission().then(res => {
-        if (res === 'granted') attachWebListeners();
-        else showToast('Доступ к датчику отклонён в системе');
-      }).catch(() => attachWebListeners());
-    } else if (!startedNative) {
-      attachWebListeners();
-    }
-
-    showToast('Датчик наклона включён — наклоняй телефон');
-    triggerHaptic('medium');
   }
 
   let pendulumFrame = null;
@@ -1440,16 +1485,16 @@
       // Fixed simulation step preserves the original 60 Hz motion.
       while (remainder >= 1000 / 60) {
         remainder -= 1000 / 60;
-        if (pAuto && !pDragging && !pTiltActive) {
+        if (pMode === 'auto' && !pDragging) {
           pTime += 0.018;
           pTarget = Math.sin(pTime) * 0.85;
         }
         pVel = (pVel + (pTarget - pAngle) * 0.14) * 0.78;
-        pAngle += pVel;
+        pAngle = Math.max(-1, Math.min(1, pAngle + pVel));
       }
 
       const cx = w / 2;
-      const arcY = h * 0.22;
+      const arcY = h * 0.13;
       const radius = Math.min(w * 0.38, h * 0.65);
 
       // Draw soft arc track
@@ -1486,36 +1531,24 @@
     pTarget = Math.max(-0.92, Math.min(0.92, -norm));
   }
 
-  pCanvas.addEventListener('pointerdown', (e) => {
+  pCanvas.addEventListener('pointerdown', e => {
+    if (pMode !== 'touch' || e.isPrimary === false) return;
     pDragging = true;
-    pAuto = false;
-    stopTiltSensors();
-    document.getElementById('btnPendulumAuto').textContent = 'Авто-качание: выкл';
-    document.getElementById('pendulumMode').textContent = 'Управление: касание / мышь';
     updatePendulumFromClientX(e.clientX);
   });
-  window.addEventListener('pointermove', (e) => {
-    if (pDragging) updatePendulumFromClientX(e.clientX);
+  window.addEventListener('pointermove', e => {
+    if (pDragging && e.isPrimary !== false) updatePendulumFromClientX(e.clientX);
   });
   window.addEventListener('pointerup', () => { pDragging = false; });
 
-  document.getElementById('btnPendulumAuto').addEventListener('click', (e) => {
-    stopTiltSensors();
-    pAuto = !pAuto;
-    e.target.textContent = pAuto ? 'Авто-качание: вкл' : 'Авто-качание: выкл';
-    document.getElementById('pendulumMode').textContent = pAuto ? 'Управление: авто-качание' : 'Управление: касание / мышь';
-    triggerHaptic('light');
-  });
-
-  document.getElementById('btnTiltEnable').addEventListener('click', () => {
-    if (pTiltActive) {
-      stopTiltSensors();
-      document.getElementById('pendulumMode').textContent = 'Управление: касание / мышь';
-      showToast('Датчик наклона выключен');
-    } else {
-      startTiltSensors();
-    }
-  });
+  for (const [key, button] of Object.entries(pButtons)) {
+    button.addEventListener('click', () => {
+      preferTilt = key === 'tilt';
+      if (preferTilt) startTiltSensors(true);
+      else selectMode(key);
+      triggerHaptic('light');
+    });
+  }
 
   function pauseGroundTimers(keep) {
     if (keep !== 'wave' && waveRunning) {
@@ -1539,15 +1572,13 @@
     cancelGestures();
     if (!suspended && pendulumVisible()) {
       resizePendulumCanvas();
+      if (preferTilt && !tiltSession && pendulumFrame === null) startTiltSensors();
       if (pCtx && pendulumFrame === null) pendulumFrame = requestAnimationFrame(drawPendulum);
     } else {
       if (pendulumFrame !== null) cancelAnimationFrame(pendulumFrame);
       pendulumFrame = lastFrame = null;
       remainder = 0;
-      if (pTiltActive) {
-        stopTiltSensors();
-        byId('pendulumMode').textContent = 'Управление касанием';
-      }
+      if (tiltSession) selectMode('touch');
     }
     if (suspended || activeView !== 'games' || activeGameTab !== 'bubble') {
       clearTimeout(bubbleTimer);
