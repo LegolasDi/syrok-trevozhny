@@ -38,10 +38,7 @@
       }
     } catch (e) {}
   }
-  initTgIfReady();
-  window.addEventListener('load', initTgIfReady);
-  setTimeout(initTgIfReady, 400);
-  setTimeout(initTgIfReady, 1200);
+
 
   // Local journal with explicit import of legacy Telegram backups.
   const STORAGE_KEY = 'syrok_trevozhnyj_v1';
@@ -379,6 +376,24 @@
   const views = ['sos', 'breathing', 'grounding', 'games', 'kit'];
   let activeView = 'sos';
 
+  const prepared = new Set();
+  function preparePanel(name) {
+    if (prepared.has(name)) return;
+    switch (name) {
+      case '54321': render54321(); break;
+      case 'tipp': renderTipp(); break;
+      case 'cbt': renderCbtCard(); break;
+      case 'color': renderColorAnchor(); break;
+      case 'shade': renderShadeGame(); break;
+      case 'bubble': renderBubbleGrid(); break;
+      case 'builder': renderBuilderOpts(); applySyrokSvg(); break;
+      case 'kit': renderKit(); break;
+      default: return;
+    }
+    prepared.add(name);
+  }
+
+  let activeGroundTab = '54321';
   function switchView(target) {
     if (!views.includes(target)) return;
     if (activeView === 'breathing' && target !== 'breathing') stopBreathing(true);
@@ -394,6 +409,8 @@
       stopButterfly(false);
     }
     if (target !== 'grounding') pauseGroundTimers();
+    if (target === 'grounding') preparePanel(activeGroundTab);
+    if (target === 'kit') preparePanel('kit');
     syncGames();
 
     if (target === 'games' && activeGameTab === 'fog') {
@@ -638,6 +655,8 @@
     if (!groundTabs.includes(t)) return;
     if (t !== 'butterfly' && bfRunning) stopButterfly(false);
     pauseGroundTimers(t);
+    activeGroundTab = t;
+    preparePanel(t);
     groundTabs.forEach(k => document.getElementById('ground-' + k).classList.toggle('hidden', k !== t));
     document.querySelectorAll('[data-ground-tab]').forEach(b => b.classList.toggle('active', b.dataset.groundTab === t));
   }
@@ -649,8 +668,8 @@
   });
   document.querySelectorAll('[data-go-ground]').forEach(btn => {
     btn.addEventListener('click', () => {
-      switchView('grounding');
       switchGroundTab(btn.dataset.goGround);
+      switchView('grounding');
     });
   });
 
@@ -835,7 +854,6 @@
     renderCbtCard();
     triggerHaptic('light');
   });
-  renderCbtCard();
 
   // 6. Butterfly Hug (Bilateral Stimulation)
   let bfRunning = false;
@@ -984,7 +1002,6 @@
     render54321();
     triggerHaptic('light');
   });
-  render54321();
 
   // 2. TIPP Protocol
   const TIPP_STEPS = [
@@ -1048,7 +1065,6 @@
       }
     }, 1000);
   });
-  renderTipp();
 
   // 3. Color Anchor
   const COLOR_ANCHORS = [
@@ -1092,7 +1108,6 @@
     renderColorAnchor();
     triggerHaptic('light');
   });
-  renderColorAnchor();
 
   // ==================== GAMES ====================
   const gameTabs = ['shade', 'bubble', 'builder', 'pendulum', 'fog'];
@@ -1145,7 +1160,6 @@
       grid.appendChild(tile);
     }
   }
-  renderShadeGame();
 
   // Game 2: Slowing Bubble Wrap
   let bubbleCount = 0;
@@ -1199,7 +1213,6 @@
     renderBubbleGrid();
     triggerHaptic('light');
   });
-  renderBubbleGrid();
 
   // Game 3: Build Your Syrok
   const SYROK_OPTS = {
@@ -1268,12 +1281,10 @@
     playSoftTone(523, 0.28);
     showToast('Сырок укутан в плед');
   });
-  renderBuilderOpts();
-  applySyrokSvg();
 
   // Game 4: Calm Pendulum (Canvas + Telegram Native Accelerometer/Orientation + Browser Fallback)
   const pCanvas = document.getElementById('pendulumCanvas');
-  const pCtx = pCanvas.getContext('2d');
+  let pCtx = null;
   let pAngle = 0; // -1 to 1
   let pVel = 0;
   let pTarget = 0;
@@ -1294,6 +1305,8 @@
   function resizePendulumCanvas() {
     const rect = pCanvas.getBoundingClientRect();
     if (!rect.width) return;
+    if (!pCtx) pCtx = pCanvas.getContext('2d');
+    if (!pCtx) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     pCanvas.width = Math.round(rect.width * dpr);
     pCanvas.height = Math.round(rect.height * dpr);
@@ -1417,7 +1430,7 @@
   }
   function drawPendulum(ts) {
     pendulumFrame = null;
-    if (!pendulumVisible()) return;
+    if (!pendulumVisible() || !pCtx) return;
     remainder += lastFrame === null ? 0 : Math.min(100, ts - lastFrame);
     lastFrame = ts;
     const w = pCanvas.clientWidth;
@@ -1520,12 +1533,13 @@
     finishFogStroke();
   }
   function syncGames(suspended = false) {
+    if (!suspended && activeView === 'games') preparePanel(activeGameTab);
     fogVisible = !suspended && !document.hidden && activeView === 'games' && activeGameTab === 'fog';
     syncFogSwipes();
     cancelGestures();
     if (!suspended && pendulumVisible()) {
       resizePendulumCanvas();
-      if (pendulumFrame === null) pendulumFrame = requestAnimationFrame(drawPendulum);
+      if (pCtx && pendulumFrame === null) pendulumFrame = requestAnimationFrame(drawPendulum);
     } else {
       if (pendulumFrame !== null) cancelAnimationFrame(pendulumFrame);
       pendulumFrame = lastFrame = null;
@@ -1579,7 +1593,7 @@
   });
 
   const fogCanvas = document.getElementById('fogCanvas');
-  const fogCtx = fogCanvas.getContext('2d');
+  let fogCtx = null;
   let fogInitialized = false;
   let fogPointer = null;
   let fogLastPt = null;
@@ -1618,6 +1632,8 @@
   function initFogCanvas(forceReset) {
     const rect = fogCanvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    if (!fogCtx) fogCtx = fogCanvas.getContext('2d', { willReadFrequently: true });
+    if (!fogCtx) return;
     if (!fogBgImg.hasAttribute('src')) fogBgImg.src = FOG_SCENES[activeFogScene].src;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (fogInitialized && !forceReset && fogCanvas.width === Math.round(rect.width * dpr)
@@ -1696,6 +1712,7 @@
     if (!fogVisible || fogPointer !== null || e.button !== 0) return;
     if (e.cancelable) e.preventDefault();
     initFogCanvas(false);
+    if (!fogInitialized) return;
     fogPointer = e.pointerId;
     try { fogCanvas.setPointerCapture(e.pointerId); } catch { /* window fallback */ }
     fogLastPt = getFogPt(e);
@@ -1859,7 +1876,6 @@
     } finally { setStorageBusy(false); }
   });
 
-  renderKit();
 
   // ==================== MODALS ====================
   const crisisModal = document.getElementById('crisisModal');
@@ -1984,7 +2000,7 @@
       render54321();
     }
     if (key === 'tipp') { endPractice(key); tippIdx = 0; renderTipp(); }
-    renderKit();
+    if (prepared.has('kit')) renderKit();
     showToast('Сохранено на устройстве');
     triggerHaptic('success');
   });
@@ -2031,5 +2047,9 @@
   }
   buddyToggle.addEventListener('click', () => setBuddy(buddyToggle.getAttribute('aria-pressed') !== 'true'));
   setBuddy(true);
+
+  // The SDK can finish before or after the first interactive view.
+  byId('telegramBridge').addEventListener('load', initTgIfReady, { once: true });
+  initTgIfReady();
 
 })();
