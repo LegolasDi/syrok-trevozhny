@@ -485,7 +485,7 @@ main.max-w-xl { padding-bottom:20px }
 .app-credit {
   max-width:36rem;
   margin:0 auto;
-  padding:0 12px 8px;
+  padding:0 12px;
   color:var(--mute);
   font-size:11px;
   line-height:1.35;
@@ -501,7 +501,9 @@ header button { min-height:40px }
 /* Keep the actual height of both rows in the page flow, even at larger font sizes. */
 .app-footer {
   flex:none;
-  padding-bottom:var(--inset-b);
+  /* Reserve one shared gap below the credit, including the device inset. */
+  padding-bottom:8px;
+  padding-bottom:max(8px, var(--inset-b) - 4px);
   background:var(--surface);
 }
 .nav-btn { min-width:0; min-height:44px; justify-content:center }
@@ -548,7 +550,7 @@ main .card, .soft-panel, #anchorList { overflow-wrap:anywhere }
 }
 @media(max-height:480px) {
   header.sticky { position:static }
-  .app-credit { padding-bottom:4px; line-height:1.2 }
+  .app-credit { line-height:1.2 }
   nav .grid { padding-block:2px }
 }
 @supports not (background: color-mix(in srgb, black, white)) {
