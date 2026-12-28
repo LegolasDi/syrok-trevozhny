@@ -467,12 +467,11 @@ button:disabled { opacity: .55; cursor: default; }
   --inset-b: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
   --inset-t: max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px));
 }
-body.pb-24 {
+body.app-shell {
   display:flex;
   flex-direction:column;
-  --nav-space: calc(44px + 1rem + 1px);
   min-height: 100dvh;
-  padding: 0 env(safe-area-inset-right, 0px) calc(var(--nav-space) + var(--inset-b)) env(safe-area-inset-left, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 main.max-w-xl {
   display:flex;
@@ -482,16 +481,27 @@ main.max-w-xl {
 }
 /* Hidden sibling sections still match the general spacing rule. */
 main > #view-games { margin-top:0 }
-main > footer.text-center {
-  margin-top:auto;
-  padding:24px 0 14px;
+main.max-w-xl { padding-bottom:20px }
+.app-credit {
+  max-width:36rem;
+  margin:0 auto;
+  padding:0 12px 8px;
+  color:var(--mute);
+  font-size:11px;
+  line-height:1.35;
   text-wrap:balance;
+}
+.app-credit span { display:block }
+@media (min-width:560px) {
+  .app-credit span { display:inline }
 }
 header { padding-top:var(--inset-t); background:var(--bg) }
 header > div.h-14 { height:auto; min-height:56px; padding-block:4px }
 header button { min-height:40px }
-nav {
-  padding:0 env(safe-area-inset-right, 0px) var(--inset-b) env(safe-area-inset-left, 0px);
+/* Keep the actual height of both rows in the page flow, even at larger font sizes. */
+.app-footer {
+  flex:none;
+  padding-bottom:var(--inset-b);
   background:var(--surface);
 }
 .nav-btn { min-width:0; min-height:44px; justify-content:center }
@@ -538,11 +548,11 @@ main .card, .soft-panel, #anchorList { overflow-wrap:anywhere }
 }
 @media(max-height:480px) {
   header.sticky { position:static }
-  body.pb-24 { --nav-space:49px }
+  .app-credit { padding-bottom:4px; line-height:1.2 }
   nav .grid { padding-block:2px }
 }
 @supports not (background: color-mix(in srgb, black, white)) {
-  header, nav { backdrop-filter:none; -webkit-backdrop-filter:none }
+  header, .app-footer { backdrop-filter:none; -webkit-backdrop-filter:none }
 }
 
 /* Pendulum: keep the title and the current instruction full width. */

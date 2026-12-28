@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
 <title>Сырок тревожный — Telegram Mini App</title>
-<link rel="stylesheet" href="styles.css?v=1.1.7">
+<link rel="stylesheet" href="styles.css?v=1.1.8">
 <link rel="preload" href="app.js?v=1.1.6" as="script">
 <script id="telegramBridge" src="https://telegram.org/js/telegram-web-app.js" async></script>
 </head>
-<body class="pb-24">
+<body class="app-shell">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
             <linearGradient id="choco" x2=".25" y2="1">
@@ -665,13 +665,11 @@
     </div>
   </section>
 
-  <footer class="text-center">
-    <p class="text-xs leading-relaxed" style="color: var(--mute);">Создано ведущим клиническим психологом Дмитрием Алексеевичем Калмыковым</p>
-  </footer>
 </main>
 
 <!-- Bottom Navigation Bar -->
-<nav class="fixed bottom-0 inset-x-0 z-30 border-t backdrop-blur-md" style="background: color-mix(in srgb, var(--surface) 94%, transparent); border-color: var(--border);">
+<footer class="app-footer sticky bottom-0 z-30 border-t backdrop-blur-md" style="background: color-mix(in srgb, var(--surface) 94%, transparent); border-color: var(--border);">
+  <nav aria-label="Разделы приложения">
   <div class="max-w-xl mx-auto px-2 py-2 grid grid-cols-5 gap-1">
     <button type="button" data-nav="sos" class="nav-btn active rounded-xl py-2 px-1 text-xs flex flex-col items-center">
       <span>SOS</span>
@@ -689,7 +687,9 @@
       <span>С собой</span>
     </button>
   </div>
-</nav>
+  </nav>
+  <p class="app-credit text-center">Создано ведущим клиническим психологом <span>Дмитрием Алексеевичем Калмыковым</span></p>
+</footer>
 
 <!-- ==================== MODAL: CRISIS HELP ==================== -->
 <div id="crisisModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" style="background: rgba(19, 33, 28, 0.55);">
